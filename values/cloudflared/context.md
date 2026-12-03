@@ -73,3 +73,32 @@
   automatic sync was performed.
 - See the [adoption runbook](../../tutorials/cloudflare/argocd-tunnel-adoption.md)
   for the manual sync and verification workflow.
+
+## Chronic CrashLoop Investigation (2026-12-03)
+
+- `KubePodCrashLooping` fired for all three replicas; restart counts had reached
+  585-758 over 37-40 days (~16-19/day), with a burst of 24 restarts in one hour
+  during a morning incident.
+- Confirmed failure chain: Cloudflare edge drops all tunnel connections
+  (`datagram manager error: Application error 0x0 (remote)` or registration
+  timeouts) so `/ready` returns 503; the liveness probe with `failureThreshold: 1`
+  kills the container on the first failed check before cloudflared's own
+  seconds-scale reconnect completes; the replacement container's initial
+  registration can time out (`control stream error: context deadline exceeded`),
+  which cloudflared treats as fatal (exit 1), producing CrashLoopBackOff.
+- All three replicas were scheduled on `eldragon` with no anti-affinity, so a
+  single node-level network blip dropped every connector at once and backoff
+  overlap took the whole `*.dklair.io` tunnel down.
+- Fixes applied in the chart: liveness `failureThreshold` raised from 1 to 3
+  (30s of grace to self-reconnect), and preferred pod anti-affinity on
+  `kubernetes.io/hostname` to spread replicas across nodes. The image digest is
+  multi-arch and previously ran on ARM64 and AMD64 nodes, so spreading is safe.
+- Validated: `helm lint` passed; rendered manifests passed a Kubernetes
+  server-side dry run on `K3S`. The dry run reports a field-manager conflict on
+  `livenessProbe.failureThreshold` with `kubectl-client-side-apply` from the
+  adoption; it is informational only and Argo CD sync takes ownership normally.
+- Known remaining contributor, intentionally deferred: node UDP buffers are too
+  small for QUIC (`net.core.rmem_max` allows ~416 KiB vs the 7 MiB quic-go
+  wants; it is a host-level, non-namespaced sysctl on `eldragon`). Options if
+  flapping persists: raise `net.core.rmem_max`/`wmem_max` on the host, or set
+  `protocol: http2` in the tunnel config to avoid QUIC.

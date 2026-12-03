@@ -35,11 +35,13 @@ Use this file to preserve the durable outcome of Copilot chats about building an
 - Reverse-proxy header handling is sensitive enough that trusted-proxy settings should be treated as part of the known-good baseline.
 
 ## Troubleshooting History
-- Date:
-- Issue:
-- Root cause:
-- Fix:
-- Validation:
+- Date: 2026-10-22
+- Issue: Nextcloud startup fails during the 33.0.5.1 to 34.0.4.1 upgrade; the Service has no ready endpoints.
+- Findings: The container exits with code 10 after rsync socket/broken-pipe errors. Its Longhorn volume is degraded with only two of three replicas running. Longhorn reports replica scheduling failure because the `orangepi5` disk is over its provisioned scheduling limit; PVC expansion attempts also fail. The PVC currently requests 21Gi with 20Gi capacity and a `Resizing` condition.
+- Argo CD: The last sync reports a PVC patch rejected because the requested size was below `status.capacity`, which conflicts with the point-in-time live PVC quantities. Verify the rendered desired PVC and live capacity before changing the configured size.
+- Root cause: Longhorn scheduling/capacity and the pending PVC resize are confirmed infrastructure failures. Their direct causal relationship to the rsync exit is not proven.
+- Fix: No remediation performed. Protect the data and resolve Longhorn replica scheduling before retrying the upgrade; back up the data volume and external PostgreSQL database before any rollback or retry.
+- Validation: Read-only checks using the `K3S` context; Nextcloud remained crash-looping and Argo CD remained Degraded/OutOfSync during inspection.
 
 ## Working Fixes
 - If login succeeds but dashboard or TOTP redirects return HTTP 500, reapply the safe theming values with `php occ config:app:set theming ...` as documented in [../../tutorials/nextcloud/theming-safeguard-runbook.md](../../tutorials/nextcloud/theming-safeguard-runbook.md).
