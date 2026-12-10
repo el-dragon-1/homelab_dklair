@@ -105,3 +105,7 @@ config host
 config host 'vault_vip'
 	option name 'reserved-vault-vip'
 	option ip '192.168.4.103'
+
+config host 'earth_cluster_vip'
+	option name 'reserved-earth-cluster-vip'
+	option ip '192.168.4.200'
