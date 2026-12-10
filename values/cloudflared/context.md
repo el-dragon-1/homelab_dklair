@@ -102,3 +102,23 @@
   wants; it is a host-level, non-namespaced sysctl on `eldragon`). Options if
   flapping persists: raise `net.core.rmem_max`/`wmem_max` on the host, or set
   `protocol: http2` in the tunnel config to avoid QUIC.
+
+## CLI Sync Verification (2026-12-03)
+
+- Requested a manual Argo CD sync through the `K3S` Kubernetes API, bypassing the
+  inaccessible UI, with both sources pinned to published revision
+  `d431d8fb2c5ef05dffaa4e4bc63a1919f82fb808`. No pruning, force apply, or
+  automatic sync was enabled.
+- Argo CD reported operation `Succeeded`, application `Synced` and `Healthy`.
+  The Deployment rollout completed with three ready replacement pods and zero
+  restarts at verification. Two pods landed on `orangepi5` and one on `eldragon`;
+  preferred anti-affinity does not guarantee three distinct nodes.
+- Verified the live liveness failure threshold is 3 and preferred hostname
+  anti-affinity is present. Every replacement logged four successful QUIC tunnel
+  registrations. Long-term restart stability remains to be observed.
+- The local Argo CD access issue persisted independently of this rollout:
+  `argocd.dklair.io` resolves to the LAN Traefik address `192.168.4.100` on the
+  inspecting Mac. Direct LAN HTTP with the Argo CD Host header returned 200,
+  while HTTPS returned 404. The live Argo CD Ingress is restricted to the `web`
+  entrypoint and has no TLS configuration. These checks do not test the public
+  Cloudflare path; no Argo CD ingress changes were made during this sync.
